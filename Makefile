@@ -3,6 +3,7 @@ TRADER_DIR        := $(HOME)/projects/eve/trader
 PROD_PLATFORM_DIR := /opt/eve/platform
 PROD_TRADER_DIR   := /opt/eve/trader
 PROD_LEDGER_DIR   := /opt/eve/ledger
+PROD_UI_DIR       := /opt/eve/ui
 PROD_BACKUP_DIR   := /opt/eve/backups
 PROD_URL          := http://localhost:8090
 
@@ -31,7 +32,13 @@ dev-up:
 	               -f $(PLATFORM_DIR)/docker-compose.dev.yml \
 	               --env-file $(PLATFORM_DIR)/.env.dev \
 	               -p eve-platform-dev build eve-ledger-app
-	@echo "Starting eve-platform stack (postgres, nginx, platform app, trader app, ledger app)..."
+	@# nginx.conf is copied into the nginx image, so it needs a rebuild too.
+	@echo "Building nginx and eve-ui images..."
+	docker compose -f $(PLATFORM_DIR)/docker-compose.yml \
+	               -f $(PLATFORM_DIR)/docker-compose.dev.yml \
+	               --env-file $(PLATFORM_DIR)/.env.dev \
+	               -p eve-platform-dev build nginx eve-ui
+	@echo "Starting eve-platform stack (postgres, nginx, ui, platform app, trader app, ledger app)..."
 	docker compose -f $(PLATFORM_DIR)/docker-compose.yml \
 	               -f $(PLATFORM_DIR)/docker-compose.dev.yml \
 	               --env-file $(PLATFORM_DIR)/.env.dev \
@@ -62,6 +69,8 @@ prod-deploy:
 	@# eve-ledger's default branch is master, not main.
 	sudo git -C $(PROD_LEDGER_DIR) fetch origin
 	sudo git -C $(PROD_LEDGER_DIR) reset --hard origin/master
+	sudo git -C $(PROD_UI_DIR) fetch origin
+	sudo git -C $(PROD_UI_DIR) reset --hard origin/main
 	@echo ""
 	@echo "--- [2/8] Backing up database ---"
 	@# pipefail: without it a failed pg_dump still exits 0 through tee, and the
@@ -103,7 +112,7 @@ prod-deploy:
 	sleep 15
 	@echo "--- [8/8] Health check ---"
 	@failed=0; \
-	for path in /health /platform/health /ledger/health; do \
+	for path in / /health /platform/health /ledger/health; do \
 		if curl -sf --max-time 10 --retry 6 --retry-delay 5 --retry-all-errors \
 			-o /dev/null $(PROD_URL)$$path; then \
 			echo "  OK    $$path"; \

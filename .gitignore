@@ -3,6 +3,7 @@ platform/
 trader/
 ledger/
 industry/
+ui/
 
 # Environment files should never live here, but belt-and-braces
 .env
